@@ -33,7 +33,8 @@ def openFile():
             num = convertToFloat(df["Avstånd (km)"][i])
             privatKm.append(num)
 
+
 openFile()
 
-print(f'Arbete: {sum(arbeteKm)}')
-print(f'Privat: {sum(privatKm)}')
+print(f'Arbete: {sum(arbeteKm):.1f}')
+print(f'Privat: {sum(privatKm):.1f}')
