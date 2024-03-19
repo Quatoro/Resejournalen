@@ -35,6 +35,11 @@ def openFile():
 
 
 openFile()
+text = f'Arbete: {sum(arbeteKm):.1f} \nPrivat: {sum(privatKm):.1f}'
+with  open('output.txt', 'w') as f:
+    f.write(text)
 
-print(f'Arbete: {sum(arbeteKm):.1f}')
-print(f'Privat: {sum(privatKm):.1f}')
+
+
+print(text)
+#print(f'Privat: {sum(privatKm):.1f}')
