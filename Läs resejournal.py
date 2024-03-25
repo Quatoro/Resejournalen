@@ -42,8 +42,7 @@ def SeparateKm(dataFrame):
 
 
 def FindDatesAndTime(dataFrame):
-    for i in range(len(dat
-                       aFrame)):
+    for i in range(len(dataFrame)):
         if "Arbete" in dataFrame["Kategori"][i]:
             if 'Köping' and 'Volvogatan' in dataFrame['Startposition'][i]:
 
@@ -86,4 +85,5 @@ with  open('output.txt', 'w') as f:
 
 
 print(text)
+input('Enter för att avsluta.')
 #print(f'Privat: {sum(privatKm):.1f}')
