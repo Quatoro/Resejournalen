@@ -22,8 +22,12 @@ print (månadNr)
 # Konvertera bort alla kommatecekn från en sträng och ersätt med punkt för att omvanlda till en float
 def convertToFloat(value):
     try:
+        # Säkerställ att värdet är en sträng
+        value = str(value)
+        # Ersätt komma med punkt och konvertera till float
         return float(value.replace(',', '.'))
-    except:
+    except (ValueError, AttributeError):
+        # Returnera None om något går fel
         return None
 
 def SeparateKm(dataFrame):
@@ -33,6 +37,7 @@ def SeparateKm(dataFrame):
         print (f'sträcka: {dataFrame["Kategori"][i]} {dataFrame["Avstånd (km)"][i]}')
         
         if  "Arbete" in str(dataFrame["Kategori"][i]):
+            x = dataFrame["Avstånd (km)"][i]
             num = convertToFloat(dataFrame["Avstånd (km)"][i])
             arbeteKm.append(num)
 
