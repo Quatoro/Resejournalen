@@ -1,5 +1,6 @@
 import tkinter as tk
 from tkinter import filedialog as fd
+from tkinter import simpledialog
 import pandas as pd
 from datetime import datetime, timedelta
 
@@ -12,10 +13,11 @@ root.withdraw()
 arbeteKm = []
 privatKm = []
 
-månadNr = input('Vilken manad?')
+månadNr = simpledialog.askstring("Månad", "Vilken månad (1–12)?")
+if not månadNr:
+    quit()
 
-if len(månadNr) < 2:
-    månadNr = '0'+månadNr
+månadNr = månadNr.zfill(2)
     
 print (månadNr)
 
