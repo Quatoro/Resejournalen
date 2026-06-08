@@ -1,0 +1,16 @@
+@"
+__pycache__/
+*.pyc
+.venv/
+venv/
+.env
+
+# Excel-filer som skapas/importeras
+*.xlsx
+~$*.xlsx
+
+# OS/editor
+.DS_Store
+Thumbs.db
+.vscode/
+"@ | Out-File -Encoding utf8 .gitignore
