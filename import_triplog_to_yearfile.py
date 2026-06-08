@@ -107,6 +107,18 @@ def normalize_trip_file(path: Path) -> pd.DataFrame:
 
 
 def aggregate_daily(df: pd.DataFrame, year: int) -> Dict[date, Dict[str, object]]:
+    """Sammanställ körjournal per dag.
+
+    Viktigt: arbetstid räknas i första hand som tidigare från ankomst till och
+    avfärd från Köping. Om bilen/journalen visar "Adress saknas" eller annan
+    plats utan ordet Köping på en arbetsresa används arbetsresorna ändå som
+    fallback:
+      - första arbetsresans ankomsttid blir startkandidat
+      - sista arbetsresans starttid blir slutkandidat
+
+    Det gör att arbetsdagar inte försvinner bara för att Volvos/Köpings-adressen
+    saknas i körjournalen.
+    """
     year_df = df[df["Startade"].dt.year == year].copy()
     out: Dict[date, Dict[str, object]] = {}
 
@@ -126,6 +138,8 @@ def aggregate_daily(df: pd.DataFrame, year: int) -> Dict[date, Dict[str, object]
             "private_km": round(private["Avstånd (km)"].sum() / 10, 2),
             "work_trip_count": int(len(work)),
             "private_trip_count": int(len(private)),
+            "start_source": "",
+            "end_source": "",
         }
 
         if not work.empty:
@@ -135,9 +149,15 @@ def aggregate_daily(df: pd.DataFrame, year: int) -> Dict[date, Dict[str, object]
             arrivals_koping = work[work["Slutdestination"].apply(is_koping_location)].copy()
             departures_koping = work[work["Startposition"].apply(is_koping_location)].copy()
 
+            # START: föredra ankomst till Köping, annars använd första arbetsresans ankomst.
             if not arrivals_koping.empty:
                 first_arrival = arrivals_koping["Stannade"].min()
+                row["start_source"] = "Köping"
+            else:
+                first_arrival = work["Stannade"].min()
+                row["start_source"] = "Fallback: första Arbete-rad"
 
+            if pd.notna(first_arrival):
                 # Fredagsregel: före 14:00 => starttid 13:00
                 if work_date.weekday() == 4 and time(6, 0) <= first_arrival.time() < time(14, 0):
                     row["kj_start"] = time(13, 0)
@@ -145,21 +165,33 @@ def aggregate_daily(df: pd.DataFrame, year: int) -> Dict[date, Dict[str, object]
                     rounded_start = round_up_to_hour(first_arrival)
                     row["kj_start"] = rounded_start.time().replace(second=0, microsecond=0)
 
+            # SLUT: föredra avfärd från Köping, annars använd sista arbetsresans start.
             if not departures_koping.empty:
                 last_departure = departures_koping["Startade"].max()
+                row["end_source"] = "Köping"
+            else:
+                last_departure = work["Startade"].max()
+                row["end_source"] = "Fallback: sista Arbete-rad"
+
+            if pd.notna(last_departure):
                 rounded_end = round_down_to_hour(last_departure)
                 row["kj_end"] = rounded_end.time().replace(second=0, microsecond=0)
 
+            # Skydd mot dagar där bara en enkelresa finns. Exempel: morgonresa till jobbet
+            # utan hemresa ska inte bli 22 timmar bara för att sluttiden ligger före starttiden.
+            # Rimliga nattpass över midnatt tillåts om spannet är högst 18 timmar.
             if row["kj_start"] is not None and row["kj_end"] is not None:
                 dt_start = datetime.combine(work_date, row["kj_start"])
                 dt_end = datetime.combine(work_date, row["kj_end"])
                 if dt_end < dt_start:
-                    row["kj_end"] = None
+                    duration_hours = (dt_end + timedelta(days=1) - dt_start).total_seconds() / 3600
+                    if duration_hours <= 0 or duration_hours > 18:
+                        row["kj_end"] = None
+                        row["end_source"] = "Saknas/osäker"
 
         out[work_date] = row
 
     return out
-
 
 
 def base_style(ws):
@@ -650,7 +682,7 @@ def main():
     trip_path = Path(trip_file)
 
     target_year = detect_year_from_triplog(trip_path)
-    annual_file = Path.cwd() / f"{YEAR_DEFAULT}.xlsx"
+    annual_file = Path.cwd() / f"{target_year}.xlsx"
 
     if not annual_file.exists():
         print(f"Årsfil saknas. Skapar {annual_file.name} ...")
