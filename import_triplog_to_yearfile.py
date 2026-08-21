@@ -81,30 +81,82 @@ def safe_float(v) -> float:
 
 
 def normalize_trip_file(path: Path) -> pd.DataFrame:
-    df = pd.read_excel(path, sheet_name=0, usecols="A:L")
-    expected = [
-        "Kategori", "Startade", "Mätarställning start (km)", "Startposition",
-        "Stannade", "Mätarställning slut (km)", "Slutdestination", "Tid",
-        "Avstånd (km)", "Bränsleåtgång (liter)", "Titel", "Anteckningar"
-    ]
-    missing = [c for c in expected if c not in df.columns]
-    if missing:
-        raise ValueError(f"Körjournalen saknar kolumner: {missing}")
+    try:
+        df = pd.read_excel(path, sheet_name=0)
+    except Exception as e:
+        raise ValueError(f"Kunde inte läsa Excel-filen: {path}") from e
 
-    df = df[expected].copy()
+    required = [
+        "Kategori",
+        "Startade",
+        "Mätarställning start (km)",
+        "Startposition",
+        "Stannade",
+        "Mätarställning slut (km)",
+        "Slutdestination",
+        "Tid",
+        "Avstånd (km)",
+        "Bränsleåtgång (liter)",
+        "Anteckningar",
+    ]
+
+    optional = [
+        "Titel",
+    ]
+
+    missing_required = [c for c in required if c not in df.columns]
+    if missing_required:
+        found = list(df.columns)
+        raise ValueError(
+            "Den valda filen verkar inte vara en giltig körjournal-export.\n"
+            f"Fil: {path}\n\n"
+            f"Saknade obligatoriska kolumner: {missing_required}\n\n"
+            f"Hittade kolumner: {found}"
+        )
+
+    for col in optional:
+        if col not in df.columns:
+            df[col] = ""
+
+    expected_order = [
+        "Kategori",
+        "Startade",
+        "Mätarställning start (km)",
+        "Startposition",
+        "Stannade",
+        "Mätarställning slut (km)",
+        "Slutdestination",
+        "Tid",
+        "Avstånd (km)",
+        "Bränsleåtgång (liter)",
+        "Titel",
+        "Anteckningar",
+    ]
+
+    df = df[expected_order].copy()
+
     df["Startade"] = pd.to_datetime(df["Startade"], errors="coerce")
     df["Stannade"] = pd.to_datetime(df["Stannade"], errors="coerce")
     df = df.dropna(subset=["Startade", "Stannade"]).copy()
+
     df["Kategori"] = df["Kategori"].fillna("").astype(str).str.strip()
+
+    # Hanterar både 83,5 och 83.5
+    df["Avstånd (km)"] = (
+        df["Avstånd (km)"]
+        .astype(str)
+        .str.replace(",", ".", regex=False)
+    )
     df["Avstånd (km)"] = pd.to_numeric(df["Avstånd (km)"], errors="coerce").fillna(0)
+
     df["Nyckel"] = (
         df["Kategori"].astype(str) + "|" +
         df["Startade"].dt.strftime("%Y-%m-%d %H:%M:%S") + "|" +
         df["Stannade"].dt.strftime("%Y-%m-%d %H:%M:%S") + "|" +
         df["Avstånd (km)"].round(3).astype(str)
     )
-    return df.sort_values("Startade")
 
+    return df.sort_values("Startade")
 
 def aggregate_daily(df: pd.DataFrame, year: int) -> Dict[date, Dict[str, object]]:
     """Sammanställ körjournal per dag.
